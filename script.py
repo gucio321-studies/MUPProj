@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import sys
 import os
+from scipy.constants import g
 
 os.environ["NUMBA_THREADING_LAYER"] = "workqueue"
 import numpy as np
@@ -146,7 +147,6 @@ xi, yi = np.indices(bathymetry.shape)
 
 radius = 20
 radius2 = 30
-# bathymetry -= 1*xi/bathymetry.shape[1]
 rows, cols = bathymetry.shape
 
 y, x = np.ogrid[:rows, :cols]
@@ -164,20 +164,18 @@ h_initial = bathymetry.copy() - np.where(bathymetry != 0, 0.05, 0)
 h_initial[0:4, 0:4] += 0.025
 
 
-def simulate():
-    from scipy.constants import g
-
+def simulate(*, C=0.25):
     return ShallowWaterEquationsIntegratorWithBathymetry(
         h_initial=h_initial, bathymetry=bathymetry
     )(
         g=g,
-        nt=250,
-        dt_over_dxy=(0.25, 0.25),
+        nt=int(60./C),
+        dt_over_dxy=(C, C),
         outfreq=3,
     )
 
 
-def plot(i, *, zlim=(-0.1, 0.1)):
+def plot(i, *, output, zlim=(-0.1, 0.1)):
     """plots psi as a wireframe with contoured and coloured bathymetry below"""
     xi, yi = np.indices(output["h"][i].shape)
     fig, ax = pyplot.subplots(subplot_kw={"projection": "3d"})
@@ -204,23 +202,17 @@ def plot(i, *, zlim=(-0.1, 0.1)):
     return fig
 
 
-def generate_gif():
-
+def generate_gif(*, output):
     frames = []
-
     for i in range(len(output["h"])):
-        fig = plot(i)
-
+        fig = plot(i,  output=output)
         fig.canvas.draw()
 
-        # Pobranie obrazu z figury Matplotlib
         frame = np.asarray(fig.canvas.buffer_rgba())[:, :, :3]
-
         frames.append(frame.copy())
 
         pyplot.close(fig)
 
-    # Zapis animacji
     imageio.mimsave("animacja.gif", frames, duration=0.1, loop=0)
 
 
@@ -239,7 +231,6 @@ def fin_peak(*, zeta, polar_transform):
 
 def circularity(*, peaks_map, wave_n=0):
     r = np.array([p[wave_n] if len(p) > wave_n else np.nan for p in peaks_map])
-
     r = r[np.isfinite(r)]
 
     if len(r) == 0:
@@ -254,11 +245,11 @@ def circularity(*, peaks_map, wave_n=0):
     return circularity
 
 
-def analyze_frame_circularity(*, frame, wave_ns=[0]):
+def analyze_frame_circularity(*, output, frame, wave_ns=[0]):
     x0 = cols / 2
     y0 = rows / 2
-    dphi = 1  # stopnie
-    dr = 1  # jednostka siatki
+    dphi = 1
+    dr = 1
 
     n_phi = 360
     n_r = 50
@@ -277,11 +268,11 @@ def analyze_frame_circularity(*, frame, wave_ns=[0]):
     return [circularity(peaks_map=peaks, wave_n=wn) for wn in wave_ns]
 
 
-def analyze():
-    circ = [analyze_frame_circularity(frame=f, wave_ns=[0,1,2]) for f in range(len(output["h"]))]
+def analyze(*, output):
+    circ = [analyze_frame_circularity(output=output, frame=f, wave_ns=[0,1,2]) for f in range(len(output["h"]))]
     return np.array(circ).T
 
 
-if __name__ == "__main__":
-    output = simulate()
-    analyze()
+#if __name__ == "__main__":
+#    output = simulate()
+#    analyze(output=output)

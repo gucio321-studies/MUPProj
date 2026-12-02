@@ -5,7 +5,7 @@ groupN: "-"
 # Numer zespołu [jeżeli dotyczy]
 teamN: "-"
 subject: "Modelowanie Układów Przepływowych"
-topic: "Rozwiązywanie Równania Schrödingera"
+topic: "Równania płytkiej wody w okolicy wyspy"
 labN: "-"
 lang: 'pl'
 number-sections: true
@@ -24,21 +24,12 @@ execute: # let python kernel stay alive for 30 minutes
 
 # Cel projektu
 
-Celem projektu jest analiza kształtu fali płaskiej na powierzchnii wody przy brzegu wyspy w kształcie ściętego stożka [@fig-wyspa].
+Celem projektu jest analiza kształtu fali płaskiej na powierzchnii wody przy brzegu wyspy w kształcie ściętego stożka (jak pokazano na [@fig-3d]).
 
-# Układ, symbole i równania
+# Równania płytkiej wody
 
-```{python}
-#| echo: false
-#| fig-cap: Obraz dna
-#| label: fig-descr
-plot_preview()
-```
+Do rozwiązania problemu wykorzystano równania płytkiej wody postaci:
 
-$$ \zeta(t; x,y) \rightarrow \text{\color{blue}wysokość powierzchni płynu względem poziomu referencyjnego (z=0)}$$
-$$ b(x,y) \rightarrow \text{\color{brown}batymetria - odległość dna od poziomu referencyjnego}$$
-$$ h(t; x,y) = \zeta + b \rightarrow \text{\color{green}wysokość kolumny płynu} $$
-$$ \vec{u} = [u, v]$$
 $$
 \begin{cases}
   \partial_t h &=\! -\nabla \cdot (\vec{u}h)\\
@@ -46,6 +37,13 @@ $$
   \partial_t (hv) &=\! -\nabla \cdot (\vec{u}hv) - gh\partial_y\zeta
 \end{cases}
 $$
+
+Gdzie:
+
+- $\zeta(t; x,y) \rightarrow \text{wysokość powierzchni płynu względem poziomu referencyjnego (z=0)}$
+- $b(x,y) \rightarrow \text{batymetria - odległość dna od poziomu referencyjnego}$
+- $h(t; x,y) = \zeta + b \rightarrow \text{wysokość kolumny płynu}$
+- $\vec{u} = [u, v]$
 
 # Definicja dna
 
@@ -56,8 +54,9 @@ Wizualizację dna przedstawia [@fig-bot]
 
 ```{python}
 #| echo: false
-#| fig-cap: rzut z góry
+#| fig-cap: Rzut z góry
 #| label: fig-wyspa
+pyplot.figure(figsize=(3,3))
 pyplot.imshow(bathymetry)
 ```
 
@@ -66,7 +65,7 @@ pyplot.imshow(bathymetry)
 #| fig-cap: Rzut 3D
 #| label: fig-3d
 import matplotlib.pyplot as plt
-fig = plt.figure()
+fig = plt.figure(figsize=(3,3))
 ax = fig.add_subplot(111, projection='3d')
 
 ax.plot_surface(x, y, bathymetry, cmap='viridis')
@@ -85,17 +84,15 @@ Kształt dna zbiornika
 
 ```{python}
 #| echo: false
-output = simulate()
+sim1 = simulate(C=.25)
 ```
 
 ```{python}
 #| echo: false
-#generate_gif() # TODO
+generate_gif(output=sim1)
 ```
 
 # Analiza kolistości fal
-
-## Metodyka
 
 W celu wyznaczenia kolistości fali w danej klatce zastosowano następujący algorytm:
 
@@ -103,25 +100,24 @@ W celu wyznaczenia kolistości fali w danej klatce zastosowano następujący alg
 - z każdej klatki wycięto koło o promieniu $\frac{X}{2} = 50$ konwertując je na współrzędne biegunowe
 - otrzymano listę funkcji wysokości fali w zależności od odległości od centrum $\zeta_\phi(R)$
 - dla każdej funkcji $\zeta_\phi$ wyznaczono położenia maksimów lokalnych $\Zeta_\phi(n)$.
-- Wyznaczono parametr kolistości $C_t(n)$ jako $C_t(n) = \frac{\bar{r_n}}{\sigma_{r_n}} * A_n$, gdzie:
-    * $C_t(n)$ - kolistość n-tej fali licząc od środka układu w danej klatce
+- Wyznaczono parametr kolistości $K_t(n)$ jako $K_t(n) = \frac{\bar{r_n}}{\sigma_{r_n}} * A_n$, gdzie:
+    * $K_t(n)$ - kolistość n-tej fali licząc od środka układu w danej klatce
     * $\bar{r_n}$ - średnia (po wszystkich $\phi$) odległość grzbietu fali od środka układu.
     * $\sigma_{r_n}$ - odchylenie standardowe odległości fali od środka układu
     * $A_n$ - procent występowania danego piku w kącie $\phi$
 
 
-## Wyniki
-
 ```{python}
 #| echo: false
-circ = analyze()
+circ = analyze(output=sim1)
 ```
 
 
 ```{python}
 #| echo: false
 #| fig-cap: Zależność kolistości fali od klatki symulacji
-plt.figure(figsize=(7,2))
+#| label: fig-k
+plt.figure(figsize=(7,1.5))
 i=1
 for c in circ:
     plt.plot(c, label=f"grzbiet fali {i}")
@@ -138,7 +134,7 @@ plt.grid()
 #| echo: false
 #| fig-cap: Klatka symulacji o największej kolistości
 plt.figure(figsize=(5,5))
-plt.imshow(output['h'][np.argmax(circ[0])] - bathymetry)
+plt.imshow(sim1['h'][np.argmax(circ[0])] - bathymetry)
 plt.show()
 ```
 
@@ -146,7 +142,7 @@ plt.show()
 #| echo: false
 #| fig-cap: Klatka symulacji o największej kolistości dla drugiego grzbietu fali
 plt.figure(figsize=(5,5))
-plt.imshow(output['h'][np.argmax(circ[1])] - bathymetry)
+plt.imshow(sim1['h'][np.argmax(circ[1])] - bathymetry)
 plt.show()
 ```
 
@@ -154,9 +150,32 @@ plt.show()
 #| echo: false
 #| fig-cap: Klatka symulacji o największej kolistości dla trzeciego grzbietu fali
 plt.figure(figsize=(5,5))
-plt.imshow(output['h'][np.argmax(circ[1])] - bathymetry)
+plt.imshow(sim1['h'][np.argmax(circ[2])] - bathymetry)
 plt.show()
 ```
 
 Klatki o najwyższym współczynniku kolistości $C$ dla danych grzbietów fali.
 :::
+
+# Zależność od kroku czasowego
+
+Wykonano analogiczne symulacje dla różnych wartości współczynnika $\frac{d\vec{x}}{dt}$
+
+```{python}
+#| fig-cap: Zależność $K_{max}\left(\frac{d\vec{x}}{dt}\right)$
+#| echo: false
+plt.figure(figsize=(7,1.5))
+Cs = np.linspace(0.2, 0.4, 30)
+
+def run_simulation(c):
+    result = simulate(C=c)
+    return np.max(analyze(output=result)[0])
+
+xd = [run_simulation(C) for C in Cs]
+
+plt.plot(Cs, xd, marker='o', linestyle='')
+```
+
+Można zauważyć nieznaczne fluktuacje maksymalnej okrężności przy zwiększeniu długości kroku czasowego.
+Mogą one wynikać z "trafiania" w klatki, dla których współczynnik $K$ jest wyższy niż dla innych. Te fluktuacje są jednak bardzo niewielki w porównaniu do
+zakresu współczynnika (patrz [@fig-k]).
